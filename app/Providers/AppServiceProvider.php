@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Providers;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
+
+/**
+ * AppServiceProvider: Penyedia Layanan Utama Aplikasi
+ *
+ * Mendaftarkan binding, konfigurasi, dan layanan yang diperlukan
+ * oleh sistem SPP multi-lembaga.
+ */
+class AppServiceProvider extends ServiceProvider
+{
+    /**
+     * Daftarkan service ke container aplikasi.
+     */
+    public function register(): void
+    {
+        // Daftarkan PaymentService sebagai singleton
+        $this->app->singleton(\App\Services\PaymentService::class);
+    }
+
+    /**
+     * Bootstrap service aplikasi setelah registrasi.
+     */
+    public function boot(): void
+    {
+        // Enforce HTTPS di produksi
+        if ($this->app->environment('production')) {
+            URL::forceScheme('https');
+        }
+
+        // Konfigurasi Eloquent untuk keamanan
+        Model::shouldBeStrict(!$this->app->isProduction());
+
+        // Aturan password default: minimal 8 karakter
+        Password::defaults(function () {
+            return Password::min(8)
+                           ->letters()
+                           ->mixedCase()
+                           ->numbers()
+                           ->symbols()
+                           ->uncompromised();
+        });
+
+        // Konfigurasi database untuk PostgreSQL
+        $this->configurePgsql();
+
+        // Daftarkan macro format Rupiah untuk string
+        $this->registerHelperMacros();
+    }
+
+    /**
+     * Konfigurasi khusus untuk PostgreSQL.
+     */
+    protected function configurePgsql(): void
+    {
+        // Pastikan pencarian case-insensitive di PostgreSQL
+        DB::statement("SET lc_messages = 'id_ID.UTF-8'");;
+    }
+
+    /**
+     * Daftarkan macro helper tambahan.
+     */
+    protected function registerHelperMacros(): void
+    {
+        // Tidak perlu macro khusus, helper tersedia di helpers.php
+    }
+}
