@@ -199,7 +199,18 @@ Route::middleware([
              'destroy' => 'tagihan.destroy',
          ]);
 
-    // Pembayaran
+    // Pembayaran — AJAX endpoints (harus sebelum resource)
+    Route::get('pembayaran/cari-siswa',        [\App\Http\Controllers\Admin\PaymentController::class, 'searchStudent'])
+         ->name('pembayaran.search-student');
+
+    Route::get('pembayaran/tagihan-siswa/{student}', [\App\Http\Controllers\Admin\PaymentController::class, 'getStudentBills'])
+         ->name('pembayaran.student-bills');
+
+    Route::get('pembayaran/export',            [\App\Http\Controllers\Admin\PaymentController::class, 'export'])
+         ->middleware('permission:pembayaran.export')
+         ->name('pembayaran.export');
+
+    // Pembayaran resource
     Route::resource('pembayaran', \App\Http\Controllers\Admin\PaymentController::class)
          ->middleware('permission:pembayaran.lihat')
          ->except(['edit', 'update'])
@@ -211,13 +222,12 @@ Route::middleware([
              'destroy' => 'pembayaran.destroy',
          ]);
 
-    Route::get('pembayaran/{pembayaran}/kwitansi', [\App\Http\Controllers\Admin\PaymentController::class, 'kwitansi'])
+    Route::get('pembayaran/{id}/kwitansi',          [\App\Http\Controllers\Admin\PaymentController::class, 'kwitansi'])
          ->middleware('permission:pembayaran.cetak-kwitansi')
          ->name('pembayaran.kwitansi');
 
-    Route::get('pembayaran/export', [\App\Http\Controllers\Admin\PaymentController::class, 'export'])
-         ->middleware('permission:pembayaran.export')
-         ->name('pembayaran.export');
+    Route::get('pembayaran/{id}/download-kwitansi', [\App\Http\Controllers\Admin\PaymentController::class, 'downloadKwitansi'])
+         ->name('pembayaran.download-kwitansi');
 
     // Laporan
     Route::prefix('laporan')->name('laporan.')->group(function () {
@@ -310,3 +320,14 @@ Route::middleware([
 Route::get('/403', function () {
     return view('errors.403');
 })->name('error.403');
+
+// ============================================================
+// PUBLIK: Verifikasi Kwitansi (tanpa login)
+// ============================================================
+Route::get('/verifikasi-kwitansi/{paymentNumber}', function (string $paymentNumber) {
+    $payment = \App\Models\Payment::where('payment_number', $paymentNumber)
+                                   ->with(['bill.paymentType', 'student.class', 'institution', 'processor'])
+                                   ->firstOrFail();
+
+    return view('public.receipt-verify', compact('payment'));
+})->name('receipt.verify');
