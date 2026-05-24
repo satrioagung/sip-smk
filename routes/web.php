@@ -70,6 +70,14 @@ Route::middleware([
              'destroy' => 'institutions.destroy',
          ]);
 
+    // Toggle status aktif/nonaktif
+    Route::post('lembaga/{lembaga}/toggle-status', [\App\Http\Controllers\SuperAdmin\InstitutionController::class, 'toggleStatus'])
+         ->name('institutions.toggle-status');
+
+    // Pulihkan lembaga yang dihapus
+    Route::post('lembaga/{id}/pulihkan', [\App\Http\Controllers\SuperAdmin\InstitutionController::class, 'restore'])
+         ->name('institutions.restore');
+
     // Semua Pengguna
     Route::resource('pengguna', \App\Http\Controllers\SuperAdmin\UserController::class)
          ->names([
@@ -119,18 +127,27 @@ Route::middleware([
 
     // Kelas
     Route::resource('kelas', \App\Http\Controllers\Admin\ClassController::class)
-         ->middleware('permission:kelas.lihat')
+         ->except(['create', 'edit'])  // CRUD via modal, tidak butuh halaman terpisah
          ->names([
              'index'   => 'kelas.index',
-             'create'  => 'kelas.create',
              'store'   => 'kelas.store',
              'show'    => 'kelas.show',
-             'edit'    => 'kelas.edit',
              'update'  => 'kelas.update',
              'destroy' => 'kelas.destroy',
          ]);
 
     // Siswa
+    Route::get('siswa/export',            [\App\Http\Controllers\Admin\StudentController::class, 'export'])
+         ->middleware('permission:siswa.export')
+         ->name('siswa.export');
+
+    Route::get('siswa/download-template', [\App\Http\Controllers\Admin\StudentController::class, 'downloadTemplate'])
+         ->name('siswa.download-template');
+
+    Route::post('siswa/import',           [\App\Http\Controllers\Admin\StudentController::class, 'import'])
+         ->middleware('permission:siswa.import')
+         ->name('siswa.import');
+
     Route::resource('siswa', \App\Http\Controllers\Admin\StudentController::class)
          ->middleware('permission:siswa.lihat')
          ->names([
@@ -142,14 +159,6 @@ Route::middleware([
              'update'  => 'siswa.update',
              'destroy' => 'siswa.destroy',
          ]);
-
-    Route::post('siswa/import', [\App\Http\Controllers\Admin\StudentController::class, 'import'])
-         ->middleware('permission:siswa.import')
-         ->name('siswa.import');
-
-    Route::get('siswa/export', [\App\Http\Controllers\Admin\StudentController::class, 'export'])
-         ->middleware('permission:siswa.export')
-         ->name('siswa.export');
 
     // Jenis Pembayaran
     Route::resource('jenis-pembayaran', \App\Http\Controllers\Admin\PaymentTypeController::class)
@@ -165,25 +174,30 @@ Route::middleware([
          ]);
 
     // Tagihan
-    Route::resource('tagihan', \App\Http\Controllers\Admin\BillController::class)
-         ->middleware('permission:tagihan.lihat')
-         ->names([
-             'index'   => 'tagihan.index',
-             'create'  => 'tagihan.create',
-             'store'   => 'tagihan.store',
-             'show'    => 'tagihan.show',
-             'edit'    => 'tagihan.edit',
-             'update'  => 'tagihan.update',
-             'destroy' => 'tagihan.destroy',
-         ]);
-
-    Route::post('tagihan/generate', [\App\Http\Controllers\Admin\BillController::class, 'generate'])
+    Route::get('tagihan/generate',         [\App\Http\Controllers\Admin\BillController::class, 'generate'])
          ->middleware('permission:tagihan.generate')
          ->name('tagihan.generate');
 
-    Route::get('tagihan/export', [\App\Http\Controllers\Admin\BillController::class, 'export'])
+    Route::post('tagihan/generate/preview', [\App\Http\Controllers\Admin\BillController::class, 'previewGenerate'])
+         ->middleware('permission:tagihan.generate')
+         ->name('tagihan.generate.preview');
+
+    Route::post('tagihan/generate/simpan',  [\App\Http\Controllers\Admin\BillController::class, 'storeGenerate'])
+         ->middleware('permission:tagihan.generate')
+         ->name('tagihan.generate.store');
+
+    Route::get('tagihan/export',            [\App\Http\Controllers\Admin\BillController::class, 'export'])
          ->middleware('permission:tagihan.export')
          ->name('tagihan.export');
+
+    Route::resource('tagihan', \App\Http\Controllers\Admin\BillController::class)
+         ->middleware('permission:tagihan.lihat')
+         ->only(['index', 'show', 'destroy'])
+         ->names([
+             'index'   => 'tagihan.index',
+             'show'    => 'tagihan.show',
+             'destroy' => 'tagihan.destroy',
+         ]);
 
     // Pembayaran
     Route::resource('pembayaran', \App\Http\Controllers\Admin\PaymentController::class)

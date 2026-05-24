@@ -40,6 +40,21 @@ class Institution extends Model
     protected $table = 'institutions';
 
     /**
+     * Jenis/Jenjang Sekolah yang tersedia.
+     */
+    public const TYPES = [
+        'TK'      => 'Taman Kanak-Kanak (TK)',
+        'SD'      => 'Sekolah Dasar (SD)',
+        'SMP'     => 'Sekolah Menengah Pertama (SMP)',
+        'SMA'     => 'Sekolah Menengah Atas (SMA)',
+        'SMK'     => 'Sekolah Menengah Kejuruan (SMK)',
+        'MI'      => 'Madrasah Ibtidaiyah (MI)',
+        'MTS'     => 'Madrasah Tsanawiyah (MTs)',
+        'MA'      => 'Madrasah Aliyah (MA)',
+        'LAINNYA' => 'Lainnya',
+    ];
+
+    /**
      * Kolom yang boleh diisi secara massal.
      */
     protected $fillable = [
@@ -58,6 +73,9 @@ class Institution extends Model
         'description',
         'type',
         'is_active',
+        'theme_color',
+        'receipt_prefix',
+        'receipt_footer',
     ];
 
     /**
@@ -185,15 +203,43 @@ class Institution extends Model
      */
     public function getTypeLabelAttribute(): string
     {
-        return match ($this->type) {
-            'SD'     => 'Sekolah Dasar (SD)',
-            'SMP'    => 'Sekolah Menengah Pertama (SMP)',
-            'SMA'    => 'Sekolah Menengah Atas (SMA)',
-            'SMK'    => 'Sekolah Menengah Kejuruan (SMK)',
-            'MI'     => 'Madrasah Ibtidaiyah (MI)',
-            'MTS'    => 'Madrasah Tsanawiyah (MTs)',
-            'MA'     => 'Madrasah Aliyah (MA)',
-            default  => 'Lainnya',
-        };
+        return self::TYPES[$this->type] ?? 'Lainnya';
+    }
+
+    /**
+     * Mendapatkan warna tema dengan default fallback.
+     */
+    public function getThemeColorAttribute(?string $value): string
+    {
+        return $value ?? '#2563eb';
+    }
+
+    /**
+     * Mendapatkan prefix kwitansi dengan default fallback.
+     */
+    public function getReceiptPrefixAttribute(?string $value): string
+    {
+        return $value ?? 'KWT';
+    }
+
+    /**
+     * Scope: filter berdasarkan jenis sekolah.
+     */
+    public function scopeOfType($query, string $type)
+    {
+        return $query->where('type', $type);
+    }
+
+    /**
+     * Scope: search berdasarkan nama atau kode.
+     */
+    public function scopeSearch($query, ?string $keyword)
+    {
+        if (!$keyword) return $query;
+        return $query->where(function ($q) use ($keyword) {
+            $q->where('name', 'ilike', "%{$keyword}%")
+              ->orWhere('code', 'ilike', "%{$keyword}%")
+              ->orWhere('city', 'ilike', "%{$keyword}%");
+        });
     }
 }

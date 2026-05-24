@@ -23,6 +23,15 @@ class AppServiceProvider extends ServiceProvider
     {
         // Daftarkan PaymentService sebagai singleton
         $this->app->singleton(\App\Services\PaymentService::class);
+
+        // Daftarkan InstitutionService sebagai singleton
+        $this->app->singleton(\App\Services\InstitutionService::class);
+
+        // Daftarkan StudentService sebagai singleton
+        $this->app->singleton(\App\Services\StudentService::class);
+
+        // Daftarkan BillService sebagai singleton
+        $this->app->singleton(\App\Services\BillService::class);
     }
 
     /**
@@ -53,6 +62,12 @@ class AppServiceProvider extends ServiceProvider
 
         // Daftarkan macro format Rupiah untuk string
         $this->registerHelperMacros();
+
+        // Route Model Binding kustom untuk 'lembaga' → Institution
+        \Illuminate\Support\Facades\Route::model(
+            'lembaga',
+            \App\Models\Institution::class
+        );
     }
 
     /**
