@@ -160,6 +160,18 @@ class Institution extends Model
         return asset('images/default-logo.png');
     }
 
+    // =========================================================================
+    // SCOPE
+    // =========================================================================
+
+    /**
+     * Filter lembaga berdasarkan status aktif.
+     */
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true);
+    }
+
     /**
      * Mendapatkan tahun ajaran yang sedang aktif.
      */

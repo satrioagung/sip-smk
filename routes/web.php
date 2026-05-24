@@ -1,49 +1,136 @@
 <?php
 
-use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboard;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
 | Web Routes - Sistem SPP Multi-Lembaga
 |--------------------------------------------------------------------------
-|
-| Semua route web terdaftar di sini. Route dikelompokkan berdasarkan
-| peran pengguna dengan middleware yang sesuai.
-|
 */
 
 // ============================================================
-// HALAMAN PUBLIK
+// HALAMAN ROOT: Redirect ke dashboard atau login
 // ============================================================
 Route::get('/', function () {
     if (auth()->check()) {
-        return redirect()->route('admin.dashboard');
+        $user = auth()->user();
+
+        if ($user->hasRole('super-admin'))   return redirect()->route('super-admin.dashboard');
+        if ($user->hasRole('admin-sekolah')) return redirect()->route('admin.dashboard');
+        if ($user->hasRole('bendahara'))     return redirect()->route('bendahara.dashboard');
+        if ($user->hasRole('siswa'))         return redirect()->route('siswa.dashboard');
     }
+
     return redirect()->route('login');
 });
 
 // ============================================================
-// AUTENTIKASI (Laravel Breeze)
+// AUTH ROUTES
 // ============================================================
-require __DIR__ . '/auth.php';
+Route::middleware('guest')->group(function () {
+    Route::get('login',  [AuthenticatedSessionController::class, 'create'])->name('login');
+    Route::post('login', [AuthenticatedSessionController::class, 'store']);
+
+    // Reset Password
+    Route::get('lupa-password',                [\App\Http\Controllers\Auth\PasswordResetLinkController::class, 'create'])->name('password.request');
+    Route::post('lupa-password',               [\App\Http\Controllers\Auth\PasswordResetLinkController::class, 'store'])->name('password.email');
+    Route::get('reset-password/{token}',       [\App\Http\Controllers\Auth\NewPasswordController::class, 'create'])->name('password.reset');
+    Route::post('reset-password',              [\App\Http\Controllers\Auth\NewPasswordController::class, 'store'])->name('password.store');
+});
+
+Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
+     ->middleware('auth')
+     ->name('logout');
 
 // ============================================================
-// AREA ADMIN (Memerlukan Login + Lembaga Aktif)
+// SUPER ADMIN
 // ============================================================
 Route::middleware([
     'auth',
-    'verified',
-    \App\Http\Middleware\CheckUserActive::class,
-    \App\Http\Middleware\ResolveInstitution::class,
-    \App\Http\Middleware\LogActivity::class,
-])->prefix('admin')->name('admin.')->group(function () {
+    'user.active',
+    'role:super-admin',
+    'institution',
+    'log.activity',
+])->prefix('super-admin')->name('super-admin.')->group(function () {
 
-    // --- Dashboard ---
-    Route::get('/dashboard', [DashboardController::class, 'index'])
+    Route::get('/dashboard', [\App\Http\Controllers\SuperAdmin\DashboardController::class, 'index'])
          ->name('dashboard');
 
-    // --- Manajemen Siswa ---
+    // Manajemen Lembaga
+    Route::resource('lembaga', \App\Http\Controllers\SuperAdmin\InstitutionController::class)
+         ->names([
+             'index'   => 'institutions.index',
+             'create'  => 'institutions.create',
+             'store'   => 'institutions.store',
+             'show'    => 'institutions.show',
+             'edit'    => 'institutions.edit',
+             'update'  => 'institutions.update',
+             'destroy' => 'institutions.destroy',
+         ]);
+
+    // Semua Pengguna
+    Route::resource('pengguna', \App\Http\Controllers\SuperAdmin\UserController::class)
+         ->names([
+             'index'   => 'users.index',
+             'create'  => 'users.create',
+             'store'   => 'users.store',
+             'show'    => 'users.show',
+             'edit'    => 'users.edit',
+             'update'  => 'users.update',
+             'destroy' => 'users.destroy',
+         ]);
+
+    // Laporan Global
+    Route::get('/laporan', [\App\Http\Controllers\SuperAdmin\ReportController::class, 'index'])
+         ->name('reports.index');
+
+    // Log Aktivitas Global
+    Route::get('/log-aktivitas', [\App\Http\Controllers\SuperAdmin\ActivityLogController::class, 'index'])
+         ->name('activity-logs.index');
+});
+
+// ============================================================
+// ADMIN SEKOLAH
+// ============================================================
+Route::middleware([
+    'auth',
+    'user.active',
+    'role:admin-sekolah',
+    'institution',
+    'log.activity',
+])->prefix('admin')->name('admin.')->group(function () {
+
+    Route::get('/dashboard', [AdminDashboard::class, 'index'])->name('dashboard');
+
+    // Tahun Ajaran
+    Route::resource('tahun-ajaran', \App\Http\Controllers\Admin\SchoolYearController::class)
+         ->middleware('permission:tahun-ajaran.lihat')
+         ->names([
+             'index'   => 'tahun-ajaran.index',
+             'create'  => 'tahun-ajaran.create',
+             'store'   => 'tahun-ajaran.store',
+             'show'    => 'tahun-ajaran.show',
+             'edit'    => 'tahun-ajaran.edit',
+             'update'  => 'tahun-ajaran.update',
+             'destroy' => 'tahun-ajaran.destroy',
+         ]);
+
+    // Kelas
+    Route::resource('kelas', \App\Http\Controllers\Admin\ClassController::class)
+         ->middleware('permission:kelas.lihat')
+         ->names([
+             'index'   => 'kelas.index',
+             'create'  => 'kelas.create',
+             'store'   => 'kelas.store',
+             'show'    => 'kelas.show',
+             'edit'    => 'kelas.edit',
+             'update'  => 'kelas.update',
+             'destroy' => 'kelas.destroy',
+         ]);
+
+    // Siswa
     Route::resource('siswa', \App\Http\Controllers\Admin\StudentController::class)
          ->middleware('permission:siswa.lihat')
          ->names([
@@ -56,7 +143,28 @@ Route::middleware([
              'destroy' => 'siswa.destroy',
          ]);
 
-    // --- Manajemen Tagihan ---
+    Route::post('siswa/import', [\App\Http\Controllers\Admin\StudentController::class, 'import'])
+         ->middleware('permission:siswa.import')
+         ->name('siswa.import');
+
+    Route::get('siswa/export', [\App\Http\Controllers\Admin\StudentController::class, 'export'])
+         ->middleware('permission:siswa.export')
+         ->name('siswa.export');
+
+    // Jenis Pembayaran
+    Route::resource('jenis-pembayaran', \App\Http\Controllers\Admin\PaymentTypeController::class)
+         ->middleware('permission:jenis-bayar.lihat')
+         ->names([
+             'index'   => 'jenis-bayar.index',
+             'create'  => 'jenis-bayar.create',
+             'store'   => 'jenis-bayar.store',
+             'show'    => 'jenis-bayar.show',
+             'edit'    => 'jenis-bayar.edit',
+             'update'  => 'jenis-bayar.update',
+             'destroy' => 'jenis-bayar.destroy',
+         ]);
+
+    // Tagihan
     Route::resource('tagihan', \App\Http\Controllers\Admin\BillController::class)
          ->middleware('permission:tagihan.lihat')
          ->names([
@@ -73,9 +181,14 @@ Route::middleware([
          ->middleware('permission:tagihan.generate')
          ->name('tagihan.generate');
 
-    // --- Manajemen Pembayaran ---
+    Route::get('tagihan/export', [\App\Http\Controllers\Admin\BillController::class, 'export'])
+         ->middleware('permission:tagihan.export')
+         ->name('tagihan.export');
+
+    // Pembayaran
     Route::resource('pembayaran', \App\Http\Controllers\Admin\PaymentController::class)
          ->middleware('permission:pembayaran.lihat')
+         ->except(['edit', 'update'])
          ->names([
              'index'   => 'pembayaran.index',
              'create'  => 'pembayaran.create',
@@ -88,62 +201,71 @@ Route::middleware([
          ->middleware('permission:pembayaran.cetak-kwitansi')
          ->name('pembayaran.kwitansi');
 
-    // --- Manajemen Kelas ---
-    Route::resource('kelas', \App\Http\Controllers\Admin\ClassController::class)
-         ->middleware('permission:kelas.lihat')
-         ->names([
-             'index'   => 'kelas.index',
-             'create'  => 'kelas.create',
-             'store'   => 'kelas.store',
-             'show'    => 'kelas.show',
-             'edit'    => 'kelas.edit',
-             'update'  => 'kelas.update',
-             'destroy' => 'kelas.destroy',
-         ]);
+    Route::get('pembayaran/export', [\App\Http\Controllers\Admin\PaymentController::class, 'export'])
+         ->middleware('permission:pembayaran.export')
+         ->name('pembayaran.export');
 
-    // --- Jenis Pembayaran ---
-    Route::resource('jenis-pembayaran', \App\Http\Controllers\Admin\PaymentTypeController::class)
-         ->middleware('permission:jenis-bayar.lihat')
-         ->names([
-             'index'   => 'jenis-bayar.index',
-             'create'  => 'jenis-bayar.create',
-             'store'   => 'jenis-bayar.store',
-             'show'    => 'jenis-bayar.show',
-             'edit'    => 'jenis-bayar.edit',
-             'update'  => 'jenis-bayar.update',
-             'destroy' => 'jenis-bayar.destroy',
-         ]);
-
-    // --- Laporan ---
+    // Laporan
     Route::prefix('laporan')->name('laporan.')->group(function () {
         Route::get('/harian',   [\App\Http\Controllers\Admin\ReportController::class, 'harian'])
-             ->middleware('permission:laporan.harian')
-             ->name('harian');
-
+             ->middleware('permission:laporan.harian')->name('harian');
         Route::get('/bulanan',  [\App\Http\Controllers\Admin\ReportController::class, 'bulanan'])
-             ->middleware('permission:laporan.bulanan')
-             ->name('bulanan');
-
+             ->middleware('permission:laporan.bulanan')->name('bulanan');
         Route::get('/tunggakan', [\App\Http\Controllers\Admin\ReportController::class, 'tunggakan'])
-             ->middleware('permission:laporan.tunggakan')
-             ->name('tunggakan');
+             ->middleware('permission:laporan.tunggakan')->name('tunggakan');
+        Route::get('/rekap',    [\App\Http\Controllers\Admin\ReportController::class, 'rekap'])
+             ->middleware('permission:laporan.rekap')->name('rekap');
     });
 
-    // --- Log Aktivitas ---
-    Route::get('log-aktivitas', [\App\Http\Controllers\Admin\ActivityLogController::class, 'index'])
+    // Pengguna
+    Route::resource('pengguna', \App\Http\Controllers\Admin\UserController::class)
+         ->middleware('permission:pengguna.lihat')
+         ->names([
+             'index'   => 'pengguna.index',
+             'create'  => 'pengguna.create',
+             'store'   => 'pengguna.store',
+             'show'    => 'pengguna.show',
+             'edit'    => 'pengguna.edit',
+             'update'  => 'pengguna.update',
+             'destroy' => 'pengguna.destroy',
+         ]);
+
+    // Template Kwitansi
+    Route::resource('template-kwitansi', \App\Http\Controllers\Admin\ReceiptTemplateController::class)
+         ->middleware('permission:template.lihat')
+         ->names([
+             'index'   => 'template.index',
+             'create'  => 'template.create',
+             'store'   => 'template.store',
+             'show'    => 'template.show',
+             'edit'    => 'template.edit',
+             'update'  => 'template.update',
+             'destroy' => 'template.destroy',
+         ]);
+
+    // Log Aktivitas
+    Route::get('/log-aktivitas', [\App\Http\Controllers\Admin\ActivityLogController::class, 'index'])
          ->middleware('permission:log.lihat')
          ->name('log.index');
+});
 
-    // --- Pengaturan Akun Pengguna ---
-    Route::prefix('pengguna')->name('pengguna.')->middleware('permission:pengguna.lihat')
-         ->group(function () {
-             Route::get('/',          [\App\Http\Controllers\Admin\UserController::class, 'index'])->name('index');
-             Route::get('/tambah',    [\App\Http\Controllers\Admin\UserController::class, 'create'])->name('create');
-             Route::post('/',         [\App\Http\Controllers\Admin\UserController::class, 'store'])->name('store');
-             Route::get('/{id}/ubah', [\App\Http\Controllers\Admin\UserController::class, 'edit'])->name('edit');
-             Route::put('/{id}',      [\App\Http\Controllers\Admin\UserController::class, 'update'])->name('update');
-             Route::delete('/{id}',   [\App\Http\Controllers\Admin\UserController::class, 'destroy'])->name('destroy');
-         });
+// ============================================================
+// BENDAHARA
+// (Akses ke route admin tertentu menggunakan middleware tambahan)
+// ============================================================
+Route::middleware([
+    'auth',
+    'user.active',
+    'role:bendahara',
+    'institution',
+    'log.activity',
+])->prefix('bendahara')->name('bendahara.')->group(function () {
+
+    Route::get('/dashboard', [\App\Http\Controllers\Bendahara\DashboardController::class, 'index'])
+         ->name('dashboard');
+
+    // Bendahara redirect ke route admin untuk pembayaran dan tagihan
+    // (menggunakan nama route yang sama agar sidebar berfungsi)
 });
 
 // ============================================================
@@ -151,14 +273,26 @@ Route::middleware([
 // ============================================================
 Route::middleware([
     'auth',
-    'verified',
-    \App\Http\Middleware\CheckUserActive::class,
+    'user.active',
     'role:siswa',
-])->prefix('portal')->name('portal.')->group(function () {
-    Route::get('/tagihan',   [\App\Http\Controllers\Student\PortalController::class, 'tagihan'])
+])->prefix('siswa')->name('siswa.')->group(function () {
+
+    Route::get('/dashboard', [\App\Http\Controllers\Student\StudentDashboardController::class, 'index'])
+         ->name('dashboard');
+
+    Route::get('/tagihan', [\App\Http\Controllers\Student\PortalController::class, 'tagihan'])
          ->name('tagihan');
+
     Route::get('/pembayaran', [\App\Http\Controllers\Student\PortalController::class, 'pembayaran'])
          ->name('pembayaran');
+
     Route::get('/pembayaran/{id}/kwitansi', [\App\Http\Controllers\Student\PortalController::class, 'kwitansi'])
          ->name('kwitansi');
 });
+
+// ============================================================
+// HALAMAN ERROR
+// ============================================================
+Route::get('/403', function () {
+    return view('errors.403');
+})->name('error.403');
