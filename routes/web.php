@@ -231,14 +231,28 @@ Route::middleware([
 
     // Laporan
     Route::prefix('laporan')->name('laporan.')->group(function () {
-        Route::get('/harian',   [\App\Http\Controllers\Admin\ReportController::class, 'harian'])
-             ->middleware('permission:laporan.harian')->name('harian');
-        Route::get('/bulanan',  [\App\Http\Controllers\Admin\ReportController::class, 'bulanan'])
-             ->middleware('permission:laporan.bulanan')->name('bulanan');
-        Route::get('/tunggakan', [\App\Http\Controllers\Admin\ReportController::class, 'tunggakan'])
-             ->middleware('permission:laporan.tunggakan')->name('tunggakan');
-        Route::get('/rekap',    [\App\Http\Controllers\Admin\ReportController::class, 'rekap'])
-             ->middleware('permission:laporan.rekap')->name('rekap');
+        $ctrl = \App\Http\Controllers\Admin\ReportController::class;
+
+        Route::get('/',         [$ctrl, 'index'])->name('index');
+
+        // Harian
+        Route::get('/harian',      [$ctrl, 'harian'])->middleware('permission:laporan.harian')->name('harian');
+        Route::get('/harian/pdf',  [$ctrl, 'harianPdf'])->middleware('permission:laporan.harian')->name('harian.pdf');
+
+        // Bulanan
+        Route::get('/bulanan',         [$ctrl, 'bulanan'])->middleware('permission:laporan.bulanan')->name('bulanan');
+        Route::get('/bulanan/pdf',     [$ctrl, 'bulananPdf'])->middleware('permission:laporan.bulanan')->name('bulanan.pdf');
+        Route::get('/bulanan/excel',   [$ctrl, 'bulananExcel'])->middleware('permission:laporan.bulanan')->name('bulanan.excel');
+
+        // Tunggakan
+        Route::get('/tunggakan',       [$ctrl, 'tunggakan'])->middleware('permission:laporan.tunggakan')->name('tunggakan');
+        Route::get('/tunggakan/pdf',   [$ctrl, 'tunggakanPdf'])->middleware('permission:laporan.tunggakan')->name('tunggakan.pdf');
+        Route::get('/tunggakan/excel', [$ctrl, 'tunggakanExcel'])->middleware('permission:laporan.tunggakan')->name('tunggakan.excel');
+
+        // Rekap Pemasukan
+        Route::get('/rekap',       [$ctrl, 'rekap'])->middleware('permission:laporan.rekap')->name('rekap');
+        Route::get('/rekap/pdf',   [$ctrl, 'rekapPdf'])->middleware('permission:laporan.rekap')->name('rekap.pdf');
+        Route::get('/rekap/excel', [$ctrl, 'rekapExcel'])->middleware('permission:laporan.rekap')->name('rekap.excel');
     });
 
     // Pengguna
@@ -301,17 +315,12 @@ Route::middleware([
     'role:siswa',
 ])->prefix('siswa')->name('siswa.')->group(function () {
 
-    Route::get('/dashboard', [\App\Http\Controllers\Student\StudentDashboardController::class, 'index'])
-         ->name('dashboard');
+    $ctrl = \App\Http\Controllers\Student\StudentPortalController::class;
 
-    Route::get('/tagihan', [\App\Http\Controllers\Student\PortalController::class, 'tagihan'])
-         ->name('tagihan');
-
-    Route::get('/pembayaran', [\App\Http\Controllers\Student\PortalController::class, 'pembayaran'])
-         ->name('pembayaran');
-
-    Route::get('/pembayaran/{id}/kwitansi', [\App\Http\Controllers\Student\PortalController::class, 'kwitansi'])
-         ->name('kwitansi');
+    Route::get('/dashboard',  [$ctrl, 'dashboard'])->name('dashboard');
+    Route::get('/tagihan',    [$ctrl, 'tagihan'])->name('tagihan');
+    Route::get('/pembayaran', [$ctrl, 'pembayaran'])->name('pembayaran');
+    Route::get('/profil',     [$ctrl, 'profil'])->name('profil');
 });
 
 // ============================================================

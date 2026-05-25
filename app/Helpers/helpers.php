@@ -163,3 +163,20 @@ if (!function_exists('status_badge')) {
         return "<span class=\"badge {$config['class']}\">{$config['label']}</span>";
     }
 }
+
+if (!function_exists('tanggal_singkat')) {
+    /**
+     * Format tanggal singkat (d/m/Y) Indonesia.
+     *
+     * @param string|\Carbon\Carbon|\DateTime|null $date
+     * @return string Format singkat (mis: 24/01/2025) atau '-'
+     */
+    function tanggal_singkat($date): string
+    {
+        if (!$date) {
+            return '-';
+        }
+        $carbon = $date instanceof \Carbon\Carbon ? $date : \Carbon\Carbon::parse($date);
+        return $carbon->format('d/m/Y');
+    }
+}

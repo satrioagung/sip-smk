@@ -35,6 +35,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Daftarkan ReceiptService sebagai singleton
         $this->app->singleton(\App\Services\ReceiptService::class);
+
+        // Daftarkan ReportService sebagai singleton
+        $this->app->singleton(\App\Services\ReportService::class);
     }
 
     /**
