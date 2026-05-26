@@ -7,31 +7,45 @@ use Illuminate\Database\Seeder;
 /**
  * DatabaseSeeder: Orkestrasi Seeder Utama
  *
- * Urutan seeder HARUS dijaga dengan benar karena ada ketergantungan
- * antar tabel (foreign key constraints).
+ * Urutan seeder HARUS dijaga karena ada ketergantungan foreign key.
+ *
+ * Untuk production:  php artisan db:seed
+ * Untuk development: php artisan db:seed --class=DummyDataSeeder
+ * Untuk fresh reset: php artisan migrate:fresh --seed
  */
 class DatabaseSeeder extends Seeder
 {
-    /**
-     * Jalankan seeder database.
-     */
     public function run(): void
     {
-        $this->command->info('🚀 Memulai proses seeding database Sistem SPP...');
+        $this->command->info('🚀 Memulai seeding database Sistem SPP Multi-Lembaga...');
         $this->command->line('');
 
         $this->call([
-            // 1. Role dan permission harus ada sebelum user dibuat
+            // 1. Role & Permission (harus pertama)
             RolePermissionSeeder::class,
 
-            // 2. Data lembaga dibuat sebelum user (karena user butuh institution_id)
+            // 2. Lembaga dasar (harus sebelum user)
             InstitutionSeeder::class,
 
-            // 3. Buat user setelah lembaga ada
+            // 3. User (Super Admin + akun default)
             UserSeeder::class,
         ]);
 
+        // Data dummy hanya untuk non-production
+        if (!app()->isProduction() && $this->command->confirm('Buat data demo (siswa, tagihan, pembayaran)?', true)) {
+            $this->call(DummyDataSeeder::class);
+        }
+
         $this->command->line('');
-        $this->command->info('✨ Seeding selesai! Sistem SPP siap digunakan.');
+        $this->command->info('✨ Seeding selesai! Sistem siap digunakan.');
+        $this->command->line('');
+        $this->command->table(
+            ['Akun', 'Email', 'Password'],
+            [
+                ['Super Admin', 'superadmin@sistem.id', 'password123'],
+                ['Admin Sekolah', 'admin@lembaga.id',    'password123'],
+                ['Bendahara',    'bendahara@lembaga.id', 'password123'],
+            ]
+        );
     }
 }

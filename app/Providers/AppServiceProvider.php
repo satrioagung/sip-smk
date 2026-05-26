@@ -7,6 +7,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use App\Models\Student;
+use App\Models\Payment;
+use App\Observers\StudentObserver;
+use App\Observers\PaymentObserver;
 
 /**
  * AppServiceProvider: Penyedia Layanan Utama Aplikasi
@@ -38,6 +42,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Daftarkan ReportService sebagai singleton
         $this->app->singleton(\App\Services\ReportService::class);
+
+        // Daftarkan ActivityLogService sebagai singleton
+        $this->app->singleton(\App\Services\ActivityLogService::class);
     }
 
     /**
@@ -74,6 +81,10 @@ class AppServiceProvider extends ServiceProvider
             'lembaga',
             \App\Models\Institution::class
         );
+
+        // Daftarkan Observer model
+        Student::observe(StudentObserver::class);
+        Payment::observe(PaymentObserver::class);
     }
 
     /**
